@@ -95,7 +95,8 @@ const tg = window.Telegram && Telegram.WebApp && Telegram.WebApp.platform && Tel
 const $ = (s) => document.querySelector(s);
 const pul = (x) => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const SAQLASH = "noyob_savat_v1";
+const SAQLASH = "noyob_savat_v1", OXIRGI = "noyob_oxirgi_v1", YUBOR = "noyob_yubor_v1";
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 let D = null, M = null, T = {}, savat = {}, suzgich = "h", ochiqKod = null, ochiqSon = 0;
 
 if (tg) { tg.ready(); tg.expand(); }
@@ -125,6 +126,28 @@ async function boshla() {
   for (const k of Object.keys(savat)) if (!T[k] || !T[k].narx) delete savat[k]; else savat[k] = tuzat(T[k], savat[k]);
   if (!M) $("#ogoh").innerHTML = '<div class="ogoh">Narxlarni ko\'rish va buyurtma berish uchun katalogni <b>@noyob_billz_bot</b> ichidagi «🛍 Katalog paneli» tugmasi orqali oching.</div>';
   chiplar(); chiz(); pastki();
+  try {                                               // havola orqali yuborilgan oxirgi buyurtma: chatda «Boshlash» bosilmagan bo'lsa tiklash mumkin
+    const o = JSON.parse(localStorage.getItem(OXIRGI) || "null");
+    if (o && Date.now() - o.v < 30 * 60000 && !Object.keys(savat).length)
+      $("#ogoh").insertAdjacentHTML("beforeend", '<div class="ogoh" id="tiklaXabar">Oxirgi buyurtmangiz botga yetib bordimi? Chatda «Boshlash» bosilmagan bo\'lsa — yuborilmagan. <b data-tikla style="text-decoration:underline">Savatni tiklash</b></div>');
+    else if (o) localStorage.removeItem(OXIRGI);
+    if (tg && !tg.initData && Date.now() - (+localStorage.getItem(YUBOR) || 0) < 15 * 60000 && Object.keys(savat).length) savatOch();
+  } catch (e) {}
+}
+
+// Buyurtmani bot havolasiga sig'diradi: «b» + har tovar uchun kod (2 belgi) va son (1–3 belgi). 64 belgidan oshsa — "".
+function kodla(b) {
+  let s = "b";
+  for (const [kod, son] of b) {
+    const m = /^([TQ])(\d{1,3})$/.exec(kod);
+    let q = Math.round(son);
+    if (!m || !(q >= 1)) return "";
+    const c = (m[1] === "Q" ? 1000 : 0) + (+m[2]);
+    s += B64[c >> 6] + B64[c & 63];
+    while (q >= 32) { s += B64[32 + (q & 31)]; q = Math.floor(q / 32); }
+    s += B64[q];
+  }
+  return s.length <= 64 ? s : "";
 }
 
 const taklif = () => (M && M.tk && M.tk[P.get("t")]) || null;
@@ -230,16 +253,31 @@ function qadamla(t, son, d) {                       // ➖/➕: qadamga karrali 
 function buyurtma() {
   const b = Object.keys(savat).map((k) => [k, savat[k]]);
   if (!b.length) return;
-  const yuk = JSON.stringify({b});
-  if (tg && typeof tg.sendData === "function") {
-    savat = {}; saqla(); tg.sendData(yuk);          // Telegram panelni yopadi, bot buyurtmani qabul qiladi
-  } else {
-    alert("Buyurtma berish uchun katalogni Telegram'da, @noyob_billz_bot ichidagi «🛍 Katalog paneli» tugmasi orqali oching.");
+  if (!tg) {
+    alert("Buyurtma berish uchun katalogni Telegram'da, @noyob_billz_bot ichida oching.");
+    return;
+  }
+  if (!tg.initData) {                                 // chatdagi «🛍 Katalog paneli» tugmasidan ochilgan: buyurtma to'g'ridan-to'g'ri botga
+    try { localStorage.removeItem(YUBOR); } catch (e) {}
+    savat = {}; saqla(); tg.sendData(JSON.stringify({b}));     // Telegram panelni yopadi, bot buyurtmani qabul qiladi
+    return;
+  }
+  // «Открыть» yoki menyu tugmasidan ochilgan: Telegram bu holda ma'lumotni botga bermaydi — buyurtma bot havolasi orqali ketadi
+  const bot = (D && D.bot) || "noyob_billz_bot", yuk = kodla(b);
+  const ot = (start) => { tg.openTelegramLink("https://t.me/" + bot + "?start=" + start); setTimeout(() => tg.close(), 400); };
+  const ayt = (matn, keyin) => (tg.showAlert ? tg.showAlert(matn, keyin) : (alert(matn), keyin()));
+  if (yuk) {
+    try { localStorage.setItem(OXIRGI, JSON.stringify({v: Date.now(), s: savat})); } catch (e) {}
+    savat = {}; saqla();
+    ayt("Endi bot chati ochiladi — pastdagi «Boshlash» (START) tugmasini bosing, buyurtmangiz yuboriladi.", () => ot(yuk));
+  } else {                                            // havolaga sig'maydigan katta buyurtma — chatdagi tugma orqali yuboriladi
+    try { localStorage.setItem(YUBOR, String(Date.now())); } catch (e) {}
+    ayt("Buyurtmangiz katta. Bot chatida «Boshlash»ni, keyin pastdagi «🛍 Katalog paneli» tugmasini bosing — savatingiz saqlangan, o'sha yerda «Buyurtma berish»ni bosasiz.", () => ot("savat"));
   }
 }
 
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-s],[data-qo],[data-kod],[data-yop],[data-son],[data-savatga],[data-olib],[data-sv],[data-buyurtma],[data-tozala],#savatTugma");
+  const el = e.target.closest("[data-s],[data-qo],[data-kod],[data-yop],[data-son],[data-savatga],[data-olib],[data-sv],[data-buyurtma],[data-tozala],[data-tikla],#savatTugma");
   if (!el) return;
   if (el.id === "savatTugma") return savatOch();
   if (el.dataset.s) { suzgich = el.dataset.s; chiplar(); chiz(); window.scrollTo(0, 0); return; }
@@ -258,6 +296,12 @@ document.addEventListener("click", (e) => {
     saqla(); return savatChiz();
   }
   if ("buyurtma" in el.dataset) return buyurtma();
+  if ("tikla" in el.dataset) {
+    try { const o = JSON.parse(localStorage.getItem(OXIRGI) || "null"); localStorage.removeItem(OXIRGI);
+          for (const k of Object.keys((o && o.s) || {})) if (T[k] && T[k].narx) savat[k] = tuzat(T[k], o.s[k]); } catch (e) {}
+    const x = $("#tiklaXabar"); if (x) x.remove();
+    saqla(); chiz(); return savatOch();
+  }
   if ("tozala" in el.dataset) { savat = {}; saqla(); return pardaYop(); }
   if (el.dataset.kod) return tovarOch(el.dataset.kod);
 });
