@@ -138,7 +138,8 @@ function titra() { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred
 function chiplar() {
   const l = [["h", "Hammasi"]];
   if (taklif()) l.push(["t", "⭐ Sizga taklif"]);
-  if (M && D.t.some((q) => T[q[0]].narx < T[q[0]].optom)) l.push(["m", "🔥 Maxsus narx"]);
+  const chg = M ? D.t.filter((q) => T[q[0]].narx < T[q[0]].optom).length : 0;      // hammasi chegirmada bo'lsa bu tugma ortiqcha
+  if (chg && chg < D.t.length - 1) l.push(["m", "🔥 Maxsus narx"]);
   D.toifalar.forEach((x, i) => l.push(["c" + i, x]));
   $("#chiplar").innerHTML = l.map(([k, n]) => `<button class="chip${k === suzgich ? " tanlangan" : ""}" data-s="${k}">${esc(n)}</button>`).join("");
 }
