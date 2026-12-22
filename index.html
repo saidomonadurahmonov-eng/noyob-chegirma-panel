@@ -34,6 +34,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .nx{flex:1;min-width:0;line-height:1.15}
 .nx b{font-size:15.5px}
 .nx small{display:block;color:var(--xira);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx small.dona{color:var(--fg);font-size:12.5px;font-weight:600;margin-top:2px}
+.sotiladi{margin:10px 0 2px;font-size:15px;font-weight:600}
 .nx s{color:var(--xira);font-size:12px;font-weight:400;margin-left:5px}
 .qo{flex:none;min-width:38px;height:38px;border-radius:11px;background:var(--yashil);color:#fff;font-size:22px;font-weight:600;line-height:1;padding:0 9px}
 .qo.bor{font-size:13px;font-weight:700;background:#0f7a36}
@@ -126,6 +128,7 @@ async function boshla() {
 
 const taklif = () => (M && M.tk && M.tk[P.get("t")]) || null;
 const qadam = (t) => (t.karobka && t.zaxira >= t.karobka) ? t.karobka : (t.zaxira >= 20 ? 10 : 1);
+const birlik = (t) => qadam(t) > 1 ? pul(qadam(t)) + " tadan" : "donalab";      // nechtadan sotiladi
 function tuzat(t, son) { const kop = Math.max(Math.floor(t.zaxira), 1); return Math.max(Math.min(qadam(t), kop), Math.min(Math.round(son) || 0, kop)); }
 function boshSon(t) { const tk = taklif(); const m = tk && tk.find((x) => x[0] === t.kod); return tuzat(t, m ? m[1] : qadam(t)); }
 function saqla() { try { localStorage.setItem(SAQLASH, JSON.stringify(savat)); } catch (e) {} pastki(); }
@@ -164,9 +167,9 @@ function chiz() {
   $("#tor").innerHTML = rasmli.map((t) => `<div class="k" data-kod="${t.kod}">
     <img src="${t.rasm}-k.webp" loading="lazy" decoding="async" width="480" height="720" alt="${esc(t.sarlavha)}">
     ${t.narx && t.narx < t.optom ? `<span class="olov">−${Math.round((1 - t.narx / t.optom) * 100)}%</span>` : ""}
-    <div class="kp"><div class="nx">${narxHtml(t) || `<small>${esc(t.sarlavha)}</small>`}${t.narx ? `<small>${esc(t.sarlavha)}</small>` : ""}</div>${qoHtml(t)}</div></div>`).join("");
+    <div class="kp"><div class="nx">${narxHtml(t) || `<small>${esc(t.sarlavha)}</small>`}${t.narx ? `<small class="dona">📦 ${birlik(t)}</small>` : ""}</div>${qoHtml(t)}</div></div>`).join("");
   $("#royxat").innerHTML = (rasmsiz.length ? `<div class="bolim">Yana ${rasmsiz.length} ta tovar<small>Rasmi tayyorlanmoqda — buyurtma berish mumkin</small></div>` : "")
-    + rasmsiz.map((t) => `<div class="qator" data-kod="${t.kod}"><div class="nx"><b>${esc(t.nom)}</b><small>${t.narx ? pul(t.narx) + " so'm" + (t.narx < t.optom ? " · oldin " + pul(t.optom) : "") + " · mavjud " + pul(t.zaxira) : esc(D.toifalar[t.toifa] || "")}</small></div>${qoHtml(t)}</div>`).join("")
+    + rasmsiz.map((t) => `<div class="qator" data-kod="${t.kod}"><div class="nx"><b>${esc(t.nom)}</b><small>${t.narx ? pul(t.narx) + " so'm" + (t.narx < t.optom ? " · oldin " + pul(t.optom) : "") + " · " + birlik(t) + " · mavjud " + pul(t.zaxira) : esc(D.toifalar[t.toifa] || "")}</small></div>${qoHtml(t)}</div>`).join("")
     + (!l.length ? '<div class="bosh-xabar">Hech narsa topilmadi.</div>' : "");
 }
 
@@ -195,7 +198,8 @@ function tovarChiz() {
     ${t.rasm ? `<img class="tr" src="${t.rasm}-t.webp" alt="${esc(t.sarlavha)}">` : ""}
     <div class="tm"><h1>${esc(t.sarlavha)}</h1><div class="pos">${esc(t.nom)} · ${t.kod} · ${esc(D.toifalar[t.toifa] || "")}</div>
     ${t.narx ? `<div class="narx">${pul(t.narx)} so'm${t.narx < t.optom ? `<s>${pul(t.optom)}</s><em>−${Math.round((1 - t.narx / t.optom) * 100)}%</em>` : ""}</div>
-      <div class="pos">Mavjud: ${pul(t.zaxira)} dona${t.karobka && t.zaxira >= t.karobka ? " · karobkada " + t.karobka + " dona" : ""}${s ? " · savatingizda " + pul(s) + " dona" : ""}</div>
+      <div class="sotiladi">📦 Sotiladi: ${birlik(t)}${t.karobka && t.zaxira >= t.karobka ? " (1 karobka = " + t.karobka + " dona)" : ""}</div>
+      <div class="pos">Mavjud: ${pul(t.zaxira)} dona${s ? " · savatingizda " + pul(s) + " dona" : ""}</div>
       <div class="son"><button data-son="-1">−</button><b>${pul(ochiqSon)} dona</b><button data-son="1">+</button></div>
       <button class="katta" data-savatga>${s ? "Savatni yangilash" : "Savatga qo'shish"} — ${pul(ochiqSon * t.narx)} so'm</button>
       ${s ? '<button class="katta oq" data-olib>Savatdan olib tashlash</button>' : ""}` : ""}</div>`;
