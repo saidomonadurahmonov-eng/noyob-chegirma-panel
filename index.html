@@ -61,6 +61,12 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .son{display:flex;align-items:center;gap:12px;margin:14px 0}
 .son button{width:48px;height:48px;border-radius:13px;background:var(--qat);border:1px solid var(--chiziq);font-size:24px}
 .son b{flex:1;text-align:center;font-size:19px}
+.son label{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;font-size:17px;font-weight:600}
+.son input{width:104px;height:48px;border-radius:13px;border:1px solid var(--chiziq);background:var(--qat);color:var(--fg);font:inherit;font-size:20px;font-weight:700;text-align:center;outline:none;-moz-appearance:textfield}
+.son input::-webkit-outer-spin-button,.son input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.tez{display:flex;gap:8px;margin:-4px 0 14px}
+.tez:empty{display:none}
+.tez button{flex:1;height:40px;border-radius:11px;background:var(--qat);border:1px solid var(--chiziq);font-size:14px;font-weight:600}
 .katta{display:block;width:100%;height:52px;border-radius:14px;background:var(--yashil);color:#fff;font-weight:700;font-size:16px}
 .katta.oq{background:var(--qat);color:var(--fg);border:1px solid var(--chiziq);margin-top:8px}
 .sq{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--chiziq)}
@@ -151,7 +157,8 @@ function kodla(b) {
 }
 
 const taklif = () => (M && M.tk && M.tk[P.get("t")]) || null;
-const qadam = (t) => (t.karobka && t.zaxira >= t.karobka) ? t.karobka : (t.zaxira >= 20 ? 10 : 1);
+// D.dona — donalab sotish (ega 2026-12-24): qadam ham, eng kam miqdor ham 1. Aks holda eski tartib: karobka yoki 10 tadan.
+const qadam = (t) => (D && D.dona) ? 1 : ((t.karobka && t.zaxira >= t.karobka) ? t.karobka : (t.zaxira >= 20 ? 10 : 1));
 const birlik = (t) => qadam(t) > 1 ? pul(qadam(t)) + " tadan" : "donalab";      // nechtadan sotiladi
 function tuzat(t, son) { const kop = Math.max(Math.floor(t.zaxira), 1); return Math.max(Math.min(qadam(t), kop), Math.min(Math.round(son) || 0, kop)); }
 function boshSon(t) { const tk = taklif(); const m = tk && tk.find((x) => x[0] === t.kod); return tuzat(t, m ? m[1] : qadam(t)); }
@@ -218,14 +225,17 @@ function tovarOch(kod) {
   tovarChiz(); pardaOch($("#tovarParda")); $("#tovarParda").scrollTop = 0;
 }
 function tovarChiz() {
-  const t = T[ochiqKod], s = savat[t.kod];
+  const t = T[ochiqKod], s = savat[t.kod], tez = [];                 // tez — ko'p oladiganlar uchun: +10, +1 karobka
+  if (t.zaxira >= ochiqSon + 10) tez.push([10, "+10"]);
+  if (t.karobka > 1 && t.karobka !== 10 && t.zaxira >= ochiqSon + t.karobka) tez.push([t.karobka, "+1 karobka (" + t.karobka + ")"]);
   $("#tovarParda").innerHTML = `<button class="yop" data-yop>‹</button>
     ${t.rasm ? `<img class="tr" src="${t.rasm}-t.webp" alt="${esc(t.sarlavha)}">` : ""}
     <div class="tm"><h1>${esc(t.sarlavha)}</h1><div class="pos">${esc(t.nom)} · ${t.kod} · ${esc(D.toifalar[t.toifa] || "")}</div>
     ${t.narx ? `<div class="narx">${pul(t.narx)} so'm${t.narx < t.optom ? `<s>${pul(t.optom)}</s><em>−${Math.round((1 - t.narx / t.optom) * 100)}%</em>` : ""}</div>
       <div class="sotiladi">📦 Sotiladi: ${birlik(t)}${t.karobka && t.zaxira >= t.karobka ? " (1 karobka = " + t.karobka + " dona)" : ""}</div>
       <div class="pos">Mavjud: ${pul(t.zaxira)} dona${s ? " · savatingizda " + pul(s) + " dona" : ""}</div>
-      <div class="son"><button data-son="-1">−</button><b>${pul(ochiqSon)} dona</b><button data-son="1">+</button></div>
+      <div class="son"><button data-son="-1">−</button><label><input id="sonKir" type="number" inputmode="numeric" min="1" max="${Math.max(Math.floor(t.zaxira), 1)}" value="${ochiqSon}" aria-label="Soni">dona</label><button data-son="1">+</button></div>
+      <div class="tez">${tez.map(([n, y]) => `<button data-qosh="${n}">${y}</button>`).join("")}</div>
       <button class="katta" data-savatga>${s ? "Savatni yangilash" : "Savatga qo'shish"} — ${pul(ochiqSon * t.narx)} so'm</button>
       ${s ? '<button class="katta oq" data-olib>Savatdan olib tashlash</button>' : ""}` : ""}</div>`;
 }
@@ -269,7 +279,7 @@ function buyurtma() {
   if (yuk) {
     try { localStorage.setItem(OXIRGI, JSON.stringify({v: Date.now(), s: savat})); } catch (e) {}
     savat = {}; saqla();
-    ayt("Endi bot chati ochiladi — pastdagi «Boshlash» (START) tugmasini bosing, buyurtmangiz yuboriladi.", () => ot(yuk));
+    ayt("Endi bot chati ochiladi. Pastda chiqadigan «BOSHLASH» (START / ЗАПУСТИТЬ) tugmasini bosing — shundagina buyurtmangiz yuboriladi.", () => ot(yuk));
   } else {                                            // havolaga sig'maydigan katta buyurtma — chatdagi tugma orqali yuboriladi
     try { localStorage.setItem(YUBOR, String(Date.now())); } catch (e) {}
     ayt("Buyurtmangiz katta. Bot chatida «Boshlash»ni, keyin pastdagi «🛍 Katalog paneli» tugmasini bosing — savatingiz saqlangan, o'sha yerda «Buyurtma berish»ni bosasiz.", () => ot("savat"));
@@ -277,7 +287,7 @@ function buyurtma() {
 }
 
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-s],[data-qo],[data-kod],[data-yop],[data-son],[data-savatga],[data-olib],[data-sv],[data-buyurtma],[data-tozala],[data-tikla],#savatTugma");
+  const el = e.target.closest("[data-s],[data-qo],[data-kod],[data-yop],[data-son],[data-qosh],[data-savatga],[data-olib],[data-sv],[data-buyurtma],[data-tozala],[data-tikla],#savatTugma");
   if (!el) return;
   if (el.id === "savatTugma") return savatOch();
   if (el.dataset.s) { suzgich = el.dataset.s; chiplar(); chiz(); window.scrollTo(0, 0); return; }
@@ -288,6 +298,7 @@ document.addEventListener("click", (e) => {
   }
   if ("yop" in el.dataset) return pardaYop();
   if (el.dataset.son) { ochiqSon = qadamla(T[ochiqKod], ochiqSon, +el.dataset.son); return tovarChiz(); }
+  if (el.dataset.qosh) { ochiqSon = tuzat(T[ochiqKod], ochiqSon + (+el.dataset.qosh)); return tovarChiz(); }
   if ("savatga" in el.dataset) { savat[ochiqKod] = ochiqSon; titra(); saqla(); return pardaYop(); }
   if ("olib" in el.dataset) { delete savat[ochiqKod]; saqla(); return pardaYop(); }
   if (el.dataset.sv) {
@@ -306,6 +317,14 @@ document.addEventListener("click", (e) => {
   if (el.dataset.kod) return tovarOch(el.dataset.kod);
 });
 $("#qid").addEventListener("input", chiz);
+document.addEventListener("input", (e) => {           // sonni qo'lda yozish: donalab ham, ko'plab ham
+  if (e.target.id !== "sonKir" || !ochiqKod) return;
+  const t = T[ochiqKod];
+  ochiqSon = tuzat(t, +e.target.value || 1);
+  const b = document.querySelector("[data-savatga]");
+  if (b) b.textContent = (savat[t.kod] ? "Savatni yangilash" : "Savatga qo'shish") + " — " + pul(ochiqSon * t.narx) + " so'm";
+});
+document.addEventListener("change", (e) => { if (e.target.id === "sonKir" && ochiqKod) e.target.value = ochiqSon; });   // zaxiradan oshsa — zaxiragacha qisqaradi
 boshla();
 </script>
 </body>
