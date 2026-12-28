@@ -79,6 +79,17 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .sq .s i{font-style:normal;min-width:46px;text-align:center;font-weight:700;font-size:13.5px}
 .jami{display:flex;justify-content:space-between;font-size:18px;font-weight:800;padding:14px 0}
 .bosh-xabar{padding:60px 20px;text-align:center;color:var(--xira)}
+.eg{position:absolute;top:7px;left:7px;display:flex;flex-direction:column;gap:7px}
+.eg button,.qator .eg2 button{width:40px;height:40px;border-radius:11px;background:rgba(0,0,0,.62);color:#fff;font-size:18px;line-height:40px;text-align:center}
+.qator .eg2{display:flex;gap:6px}
+.k.oc img,.k.oc .kp,.qator.oc .nx{opacity:.3}
+.belgi{position:absolute;left:0;right:0;top:44%;text-align:center;font-weight:800;font-size:14px;color:#fff;background:#c62828;padding:6px 4px}
+.belgi.t{background:#1565c0}
+.past #tahrirTugma{background:#1565c0;margin-bottom:8px;display:none}
+.katta.qizil{background:#c62828;margin-top:8px}
+.maydon{display:block;margin:14px 0;font-size:13.5px;color:var(--xira)}
+.maydon input{display:block;width:100%;height:50px;margin-top:5px;border-radius:13px;border:1px solid var(--chiziq);background:var(--qat);color:var(--fg);font:inherit;font-size:18px;padding:0 12px;outline:none}
+.xatoYoz{color:#e5534b;font-size:14px;min-height:20px}
 </style>
 </head>
 <body>
@@ -90,9 +101,10 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 <div class="tor" id="tor"></div>
 <div id="royxat"></div>
 <div class="bosh2"></div>
-<div class="past" id="past"><button id="savatTugma"></button></div>
+<div class="past" id="past"><button id="tahrirTugma"></button><button id="savatTugma"></button></div>
 <div class="parda" id="tovarParda"></div>
 <div class="parda" id="savatParda"></div>
+<div class="parda" id="tahrirParda"></div>
 
 <script>
 "use strict";
@@ -107,6 +119,12 @@ let D = null, M = null, T = {}, savat = {}, suzgich = "h", ochiqKod = null, ochi
 
 if (tg) { tg.ready(); tg.expand(); }
 try { savat = JSON.parse(localStorage.getItem(SAQLASH) || "{}") || {}; } catch (e) { savat = {}; }
+
+// EGA REJIMI (?e=1 — bot faqat egaga beradi; o'zgarishni ham bot faqat egadan qabul qiladi, bu yerda faqat tugmalar).
+// Belgilangan o'zgarishlar yig'iladi va «Saqlash»da birdan ketadi: {kod: {d:1}} — o'chirish, {kod: {n: narx, s: nom}} — tahrir.
+const E = P.get("e") === "1", TAHRIR = "noyob_tahrir_v1";
+let X = {}, tahrirKod = null;
+if (E) try { X = JSON.parse(localStorage.getItem(TAHRIR) || "{}") || {}; } catch (e) { X = {}; }
 
 async function maxfiyOch(k, v) {
   const b = Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
@@ -129,6 +147,15 @@ async function boshla() {
     T[q[0]] = {kod: q[0], nom: q[1], sarlavha: q[2] || q[1], toifa: q[3], rasm: q[4], karobka: q[5], tartib: i,
                narx: n ? n[0] : 0, optom: n ? n[1] : 0, zaxira: n ? n[2] : 0};
   });
+  for (const k of Object.keys(X)) {                    // allaqachon bajarilganlari ro'yxatdan tushadi
+    const x = X[k], t = T[k];
+    if (!t) { delete X[k]; continue; }
+    if (x.d) continue;
+    if (x.n === t.narx) delete x.n;
+    if (x.s === t.sarlavha) delete x.s;
+    if (!x.n && !x.s) delete X[k];
+  }
+  if (E) xSaqla();
   for (const k of Object.keys(savat)) if (!T[k] || !T[k].narx) delete savat[k]; else savat[k] = tuzat(T[k], savat[k]);
   if (!M) $("#ogoh").innerHTML = '<div class="ogoh">Narxlarni ko\'rish va buyurtma berish uchun katalogni <b>@noyob_billz_bot</b> ichidagi «🛍 Katalog paneli» tugmasi orqali oching.</div>';
   chiplar(); chiz(); pastki();
@@ -154,6 +181,60 @@ function kodla(b) {
     s += B64[q];
   }
   return s.length <= 64 ? s : "";
+}
+
+function xSaqla() { try { localStorage.setItem(TAHRIR, JSON.stringify(X)); } catch (e) {} }
+function xSon() { const v = Object.values(X), d = v.filter((x) => x.d).length; return [d, v.length - d]; }
+function xMatn() { const [d, t] = xSon(); return [d ? d + " ta o'chirish" : "", t ? t + " ta tahrir" : ""].filter(Boolean).join(", "); }
+const egaTugma = (t) => `<button data-xd="${t.kod}" aria-label="O'chirish">${X[t.kod] && X[t.kod].d ? "↩️" : "🗑"}</button><button data-xt="${t.kod}" aria-label="Tahrirlash">✏️</button>`;
+function egaBelgi(t) {
+  const x = X[t.kod];
+  return !x ? "" : x.d ? '<div class="belgi">O\'chiriladi</div>' : `<div class="belgi t">${x.n ? pul(x.n) + " so'm" : "Nomi o'zgaradi"}</div>`;
+}
+function xOchir(kod) { if (X[kod] && X[kod].d) delete X[kod]; else X[kod] = {d: 1}; xSaqla(); titra(); }
+function tahrirOch(kod) {
+  const t = T[kod], x = X[kod] && !X[kod].d ? X[kod] : {};
+  if (!t) return;
+  pardaYop(); tahrirKod = kod;
+  $("#tahrirParda").innerHTML = `<button class="yop" data-yop>‹</button><div class="tm" style="padding-top:60px"><h1>✏️ Tahrirlash</h1>
+    <div class="pos">${esc(t.nom)} · ${t.kod}</div>
+    <label class="maydon">Chegirma narxi, so'm (optom narxi: ${pul(t.optom)})<input id="xNarx" type="text" inputmode="numeric" value="${pul(x.n || t.narx)}"></label>
+    <label class="maydon">Paneldagi nomi<input id="xNom" type="text" maxlength="60" value="${esc(x.s || t.sarlavha)}"></label>
+    <div class="xatoYoz" id="xXato"></div>
+    <button class="katta" data-xqoy>Tayyor</button>
+    <button class="katta qizil" data-xdt>🗑 Katalogdan o'chirish</button>
+    ${X[kod] ? '<button class="katta oq" data-xbekor>O\'zgarishni bekor qilish</button>' : ""}
+    <div class="pos" style="margin-top:12px">Rasm ustidagi yozuv o'zgarmaydi. Rasmni almashtirish uchun guruhga yangi rasmni tashlab, tagiga <b>${t.kod}</b> deb yozing.</div></div>`;
+  pardaOch($("#tahrirParda")); $("#tahrirParda").scrollTop = 0;
+}
+function tahrirQoy() {
+  const t = T[tahrirKod], n = +$("#xNarx").value.replace(/\D/g, ""), s = $("#xNom").value.replace(/\s+/g, " ").trim();
+  const xato = n < 500 || n % 500 ? "Narx 500 ga karrali bo'lsin: 12 000 yoki 12 500." : n > t.optom ? `Narx optom narxidan (${pul(t.optom)}) oshmasin.` : !s ? "Nomini yozing." : "";
+  if (xato && !(xato[0] === "N" && n === t.narx && s)) { $("#xXato").textContent = xato; return; }
+  const x = {};
+  if (n !== t.narx) x.n = n;
+  if (s !== t.sarlavha) x.s = s;
+  if (x.n || x.s) X[t.kod] = x; else delete X[t.kod];
+  xSaqla(); pardaYop();
+}
+function tahrirYubor() {
+  const k = Object.keys(X);
+  if (!k.length) return;
+  if (!tg) { alert("Saqlash uchun panelni Telegram'da, bot ichida oching."); return; }
+  const ket = () => {
+    if (!tg.initData) {                                 // chatdagi tugmadan ochilgan — to'g'ridan-to'g'ri botga
+      const yuk = JSON.stringify({x: k.map((c) => X[c].d ? [c] : [c, X[c].n || 0, X[c].s || ""])});
+      if (new TextEncoder().encode(yuk).length > 4000) return tg.showAlert("O'zgarishlar juda ko'p — bo'lib-bo'lib saqlang.");
+      X = {}; xSaqla(); tg.sendData(yuk); return;
+    }
+    // Menyu tugmasidan ochilgan — bot havolasi orqali (nom o'zgarishi yoki ko'p tovar sig'maydi: chatdagi tugma orqali)
+    const yuk = k.some((c) => X[c].s) ? "" : kodla(k.map((c) => [c, X[c].d ? 1 : X[c].n / 500 + 1]));
+    const bot = (D && D.bot) || "noyob_billz_bot";
+    tg.showAlert(yuk ? "Bot chati ochiladi. Pastda chiqadigan «BOSHLASH» (START) tugmasini bosing — shunda saqlanadi."
+                     : "Bot chatida «BOSHLASH»ni, keyin pastdagi «🛍 Katalog paneli» tugmasini bosing — o'zgarishlar saqlangan, o'sha yerda «Saqlash»ni bosasiz.",
+      () => { tg.openTelegramLink("https://t.me/" + bot + "?start=" + (yuk ? "x" + yuk.slice(1) : "tahrir")); setTimeout(() => tg.close(), 400); });
+  };
+  tg.showConfirm(xMatn() + ". Saqlaymizmi?" + (xSon()[0] ? " O'chirilgan tovar Billz chegirmasidan ham olinadi." : ""), (ha) => { if (ha) ket(); });
 }
 
 const taklif = () => (M && M.tk && M.tk[P.get("t")]) || null;
@@ -196,26 +277,30 @@ function qoHtml(t) {
 
 function chiz() {
   const l = tanlangan(), rasmli = l.filter((t) => t.rasm), rasmsiz = l.filter((t) => !t.rasm);
-  $("#tor").innerHTML = rasmli.map((t) => `<div class="k" data-kod="${t.kod}">
+  $("#tor").innerHTML = rasmli.map((t) => `<div class="k${X[t.kod] && X[t.kod].d ? " oc" : ""}" data-kod="${t.kod}">
     <img src="${t.rasm}-k.webp" loading="lazy" decoding="async" width="480" height="720" alt="${esc(t.sarlavha)}">
-    ${t.narx && t.narx < t.optom ? `<span class="olov">−${Math.round((1 - t.narx / t.optom) * 100)}%</span>` : ""}
+    ${t.narx && t.narx < t.optom ? `<span class="olov">−${Math.round((1 - t.narx / t.optom) * 100)}%</span>` : ""}${E ? `<div class="eg">${egaTugma(t)}</div>` + egaBelgi(t) : ""}
     <div class="kp"><div class="nx">${narxHtml(t) || `<small>${esc(t.sarlavha)}</small>`}${t.narx ? `<small class="dona">📦 ${birlik(t)}</small>` : ""}</div>${qoHtml(t)}</div></div>`).join("");
   $("#royxat").innerHTML = (rasmsiz.length ? `<div class="bolim">Yana ${rasmsiz.length} ta tovar<small>Rasmi tayyorlanmoqda — buyurtma berish mumkin</small></div>` : "")
-    + rasmsiz.map((t) => `<div class="qator" data-kod="${t.kod}"><div class="nx"><b>${esc(t.nom)}</b><small>${t.narx ? pul(t.narx) + " so'm" + (t.narx < t.optom ? " · oldin " + pul(t.optom) : "") + " · " + birlik(t) + " · mavjud " + pul(t.zaxira) : esc(D.toifalar[t.toifa] || "")}</small></div>${qoHtml(t)}</div>`).join("")
+    + rasmsiz.map((t) => `<div class="qator${X[t.kod] && X[t.kod].d ? " oc" : ""}" data-kod="${t.kod}"><div class="nx"><b>${esc(t.nom)}</b><small>${t.narx ? pul(t.narx) + " so'm" + (t.narx < t.optom ? " · oldin " + pul(t.optom) : "") + " · " + birlik(t) + " · mavjud " + pul(t.zaxira) : esc(D.toifalar[t.toifa] || "")}</small></div>${E ? `<div class="eg2">${egaTugma(t)}</div>` : ""}${qoHtml(t)}</div>`).join("")
     + (!l.length ? '<div class="bosh-xabar">Hech narsa topilmadi.</div>' : "");
 }
 
 function pastki() {
   const k = Object.keys(savat);
   const jami = k.reduce((s, x) => s + savat[x] * T[x].narx, 0);
-  $("#past").style.display = k.length && !document.querySelector(".parda.ochiq") ? "block" : "none";
+  const xk = Object.keys(X).length;
+  $("#tahrirTugma").style.display = xk ? "block" : "none";
+  $("#tahrirTugma").textContent = "💾 Saqlash · " + xMatn();
+  $("#savatTugma").style.display = k.length ? "block" : "none";
+  $("#past").style.display = (k.length || xk) && !document.querySelector(".parda.ochiq") ? "block" : "none";
   $("#savatTugma").textContent = `🧺 Savat · ${k.length} xil · ${pul(jami)} so'm`;
 }
 
 function pardaOch(el) { el.classList.add("ochiq"); document.body.style.overflow = "hidden"; if (tg) tg.BackButton.show(); pastki(); }
 function pardaYop() {
   document.querySelectorAll(".parda.ochiq").forEach((p) => p.classList.remove("ochiq"));
-  document.body.style.overflow = ""; ochiqKod = null; if (tg) tg.BackButton.hide(); chiz(); pastki();
+  document.body.style.overflow = ""; ochiqKod = tahrirKod = null; if (tg) tg.BackButton.hide(); chiz(); pastki();
 }
 if (tg) tg.BackButton.onClick(pardaYop);
 
@@ -237,7 +322,8 @@ function tovarChiz() {
       <div class="son"><button data-son="-1">−</button><label><input id="sonKir" type="number" inputmode="numeric" min="1" max="${Math.max(Math.floor(t.zaxira), 1)}" value="${ochiqSon}" aria-label="Soni">dona</label><button data-son="1">+</button></div>
       <div class="tez">${tez.map(([n, y]) => `<button data-qosh="${n}">${y}</button>`).join("")}</div>
       <button class="katta" data-savatga>${s ? "Savatni yangilash" : "Savatga qo'shish"} — ${pul(ochiqSon * t.narx)} so'm</button>
-      ${s ? '<button class="katta oq" data-olib>Savatdan olib tashlash</button>' : ""}` : ""}</div>`;
+      ${s ? '<button class="katta oq" data-olib>Savatdan olib tashlash</button>' : ""}` : ""}
+      ${E ? `<button class="katta oq" data-xt="${t.kod}">✏️ Tahrirlash</button><button class="katta qizil" data-xdo="${t.kod}">${X[t.kod] && X[t.kod].d ? "↩️ O'chirishni bekor qilish" : "🗑 Katalogdan o'chirish"}</button>` : ""}</div>`;
 }
 
 function savatOch() { savatChiz(); pardaOch($("#savatParda")); $("#savatParda").scrollTop = 0; }
@@ -287,9 +373,16 @@ function buyurtma() {
 }
 
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("[data-s],[data-qo],[data-kod],[data-yop],[data-son],[data-qosh],[data-savatga],[data-olib],[data-sv],[data-buyurtma],[data-tozala],[data-tikla],#savatTugma");
+  const el = e.target.closest("[data-s],[data-qo],[data-kod],[data-yop],[data-son],[data-qosh],[data-savatga],[data-olib],[data-sv],[data-buyurtma],[data-tozala],[data-tikla],[data-xd],[data-xt],[data-xdo],[data-xdt],[data-xqoy],[data-xbekor],#savatTugma,#tahrirTugma");
   if (!el) return;
   if (el.id === "savatTugma") return savatOch();
+  if (el.id === "tahrirTugma") return tahrirYubor();
+  if (el.dataset.xd) { xOchir(el.dataset.xd); chiz(); return pastki(); }
+  if (el.dataset.xdo) { xOchir(el.dataset.xdo); return pardaYop(); }
+  if (el.dataset.xt) return tahrirOch(el.dataset.xt);
+  if ("xqoy" in el.dataset) return tahrirQoy();
+  if ("xdt" in el.dataset) { X[tahrirKod] = {d: 1}; xSaqla(); return pardaYop(); }
+  if ("xbekor" in el.dataset) { delete X[tahrirKod]; xSaqla(); return pardaYop(); }
   if (el.dataset.s) { suzgich = el.dataset.s; chiplar(); chiz(); window.scrollTo(0, 0); return; }
   if (el.dataset.qo) {
     const t = T[el.dataset.qo];
